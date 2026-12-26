@@ -1,0 +1,418 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ======================================================
+// ENUMS
+// ======================================================
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// ======================================================
+// USER MANAGEMENT
+// ======================================================
+
+model User {
+  id                    String   @id @default(cuid())
+  employeeId            String?  @unique
+  email                 String   @unique
+  name                  String
+  mobile                String?
+  passwordHash          String?
+  isActive              Boolean  @default(true)
+
+  roleId                String
+  branchId              String?
+  designationId         String?
+  departmentId          String?
+  reportingManagerId    String?
+
+  role                  Role        @relation(fields: [roleId], references: [id])
+  branch                Branch?     @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  designation           Designation? @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  department            Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  reportingManager      User?       @relation("UserReporting", fields: [reportingManagerId], references: [id], onDelete: SetNull)
+  directReports         User[]      @relation("UserReporting")
+
+  requestedTickets      Ticket[]    @relation("TicketRequester")
+  assignedTickets       Ticket[]    @relation("TicketAssignee")
+
+  ticketWatchers        TicketWatcher[]
+  comments              TicketComment[]
+  approvalsGiven        TicketApproval[] @relation("ApprovalApprover")
+  approvalsRequested    TicketApproval[] @relation("ApprovalRequester")
+  historyEntries        TicketHistory[]
+  uploadedAttachments  TicketAttachment[] @relation("AttachmentUploader")
+  notifications         Notification[]
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([roleId])
+  @@index([branchId])
+  @@index([departmentId])
+}
+
+// ======================================================
+// ROLE
+// ======================================================
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  users       User[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ======================================================
+// ORGANISATION
+// ======================================================
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  users       User[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Branch {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  users       User[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Designation {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  users       User[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ======================================================
+// TICKET CATEGORY
+// ======================================================
+
+model Category {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  description   String?
+  isActive      Boolean  @default(true)
+
+  subcategories Subcategory[]
+  tickets       Ticket[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Subcategory {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  categoryId  String
+  isActive    Boolean  @default(true)
+
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([name, categoryId])
+  @@index([categoryId])
+}
+
+// ======================================================
+// TICKET CONFIGURATION
+// ======================================================
+
+model Priority {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Status {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TicketModule {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TicketType {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TicketGroup {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Impact {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+
+  tickets     Ticket[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ======================================================
+// TICKET MANAGEMENT
+// ======================================================
+
+model Ticket {
+  id             String   @id @default(cuid())
+  ticketId       String   @unique
+
+  subject        String
+  description    String?
+  source         String   @default("Portal")
+
+  requesterId    String
+  assigneeId     String?
+
+  categoryId     String
+  subcategoryId  String?
+  priorityId     String
+  statusId       String
+  moduleId       String?
+  typeId         String?
+  groupId        String?
+  impactId       String?
+
+  requester      User       @relation("TicketRequester", fields: [requesterId], references: [id])
+  assignee       User?      @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  category       Category   @relation(fields: [categoryId], references: [id])
+  subcategory    Subcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  priority       Priority   @relation(fields: [priorityId], references: [id])
+  status         Status     @relation(fields: [statusId], references: [id])
+  ticketModule   TicketModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  type           TicketType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  group          TicketGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  impact         Impact?    @relation(fields: [impactId], references: [id], onDelete: SetNull)
+
+  watchers       TicketWatcher[]
+  comments       TicketComment[]
+  approvals      TicketApproval[]
+  history        TicketHistory[]
+  attachments    TicketAttachment[]
+  notifications  Notification[]
+
+  resolvedAt     DateTime?
+  closedAt       DateTime?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([requesterId])
+  @@index([assigneeId])
+  @@index([categoryId])
+  @@index([statusId])
+  @@index([priorityId])
+  @@index([createdAt])
+}
+
+// ======================================================
+// TICKET WATCHERS
+// ======================================================
+
+model TicketWatcher {
+  id        String   @id @default(cuid())
+  ticketId  String
+  userId    String
+
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([ticketId, userId])
+  @@index([userId])
+}
+
+// ======================================================
+// TICKET COMMENTS
+// ======================================================
+
+model TicketComment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  userId    String
+  message   String
+
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ticketId])
+}
+
+// ======================================================
+// TICKET APPROVALS
+// ======================================================
+
+model TicketApproval {
+  id            String         @id @default(cuid())
+  ticketId      String
+  requestedById String
+  approverId    String
+
+  status        ApprovalStatus @default(PENDING)
+  remarks       String?
+  decidedAt     DateTime?
+
+  ticket        Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  requestedBy   User   @relation("ApprovalRequester", fields: [requestedById], references: [id])
+  approver      User   @relation("ApprovalApprover", fields: [approverId], references: [id])
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([ticketId])
+  @@index([approverId])
+  @@index([status])
+}
+
+// ======================================================
+// TICKET HISTORY
+// ======================================================
+
+model TicketHistory {
+  id        String   @id @default(cuid())
+  ticketId  String
+  userId    String?
+
+  action    String
+  oldValue  String?
+  newValue  String?
+  details   String?
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+// ======================================================
+// TICKET ATTACHMENTS
+// ======================================================
+
+model TicketAttachment {
+  id           String   @id @default(cuid())
+  ticketId     String
+  uploadedById String?
+
+  originalName String
+  storedName   String
+  mimeType     String
+  fileSize     Int
+  storagePath  String
+
+  ticket       Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  uploadedBy   User?  @relation("AttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  createdAt    DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+// ======================================================
+// NOTIFICATIONS
+// ======================================================
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  ticketId  String?
+
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket    Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
